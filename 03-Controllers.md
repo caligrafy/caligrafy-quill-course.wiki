@@ -32,7 +32,7 @@ That is why the action that deletes a book (lesson 07) is called `remove()`, not
 
 **Namespace.** Caligrafy loads every PHP file of `application/`, so two classes with the same name anywhere in it
 (two `BookController`, or your own `AuthController` next to the framework's) would crash every page with
-`Cannot declare class`. A **namespace** is a family name for classes: `namespace Bookshelf;` at the top of the file
+`Cannot redeclare class`. A **namespace** is a family name for classes: `namespace Bookshelf;` at the top of the file
 makes the full name of the class `Bookshelf\BookController`, which cannot collide with a `BookController` of
 another family. The example controllers of the framework use the namespace `Caligrafy\Controllers` (you saw
 `'Caligrafy\\Controllers\\ClientController'` in `web.php`). We put the file in a folder with the same name,
@@ -160,7 +160,7 @@ catch (Exception $e) {
 
 ### Step 3 - Try it
 
-Open http://localhost:8080/books. The browser shows the JSON (Firefox and Chrome show it formatted; the raw text is):
+Open http://localhost:8080/books. The browser shows the JSON as one line of text:
 ```json
 {"books":[{"id":1,"title":"A Wizard of Earthsea","published_year":1968},{"id":2,"title":"Kindred","published_year":1979},{"id":3,"title":"Invisible Cities","published_year":1972}]}
 ```
@@ -174,7 +174,9 @@ Open http://localhost:8080/books/2:
 ```bash
 curl -i http://localhost:8080/books/2
 ```
-First line: `HTTP/1.1 200 OK`, and `Content-Type: application/json` is not set yet... the body is the JSON above.
+First line: `HTTP/1.1 200 OK`, then headers, then the JSON above. (One of the headers is
+`Content-Type: text/html; charset=UTF-8`: `api()` does not send the JSON content type, which is why browsers show the
+JSON as plain text instead of formatting it. Programs read it as JSON anyway.)
 
 ```bash
 curl -i http://localhost:8080/books/42
@@ -202,7 +204,8 @@ route has a typo (they are case-sensitive). Put `@read` back and save.
 > | What you see | Cause | Fix |
 > |---|---|---|
 > | `[ERROR 1001] Invalid Controller or Action` | The route names a class or method that does not exist: missing `Bookshelf\\`, a typo, wrong case (`bookController`), or the `namespace` line is missing in the file | Compare the route and the file with steps 1 and 2 |
-> | `Cannot declare class ... because the name is already in use` (500) | Two files declare the same class: for example you copied `BookController.php` to a backup file inside `application/` | Delete or rename the copy outside `application/` (Caligrafy loads every PHP file of `application/`) |
+> | `[ERROR 500] Cannot redeclare class Bookshelf\BookController (previously declared in .../BookController.copy.php:9)` | Two files declare the same class: for example you copied `BookController.php` to a backup file inside `application/` | Delete the copy, or move it outside `application/` (Caligrafy loads every PHP file of `application/`) |
+> | Your change does not show | PHP's file cache (2 seconds, lesson 02) | Wait 2 seconds and reload |
 > | The welcome page instead of JSON | The route did not match (rule 3 of lesson 02): check the path and that the route is before `Route::run();` | |
 > | `[ERROR 500]` with `syntax error, unexpected ...` | A PHP syntax error | `docker compose exec dev-box php -l application/controllers/Bookshelf/BookController.php` names the line |
 

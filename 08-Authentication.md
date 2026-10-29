@@ -31,7 +31,7 @@ in, Caligrafy stores your user (encrypted with the `APP_KEY` of `.env`) in your 
 hold the users. It must come before any route that uses it.
 
 **Password hash.** The database never stores your password: it stores `password_hash($password)`, a one-way
-fingerprint (it starts with `$2y$`). At sign in, `password_verify()` checks the typed password against it. Even
+fingerprint (it starts with `$2y$12$`). At sign in, `password_verify()` checks the typed password against it. Even
 someone who reads the database cannot get the passwords back. Passwords must be 8 to 72 characters; usernames
 are letters and digits only.
 
@@ -330,7 +330,7 @@ extends ../default/master/layoutblocks
 
 block content
     .content-section.bounded-xlarge
-        .wrapper.width-max-800
+        .wrapper.width-max-600
             .spacer-4
             h2.medium-text.semibold.horizontal-center Bookshelf
             p.horizontal-center A small catalog of the books we love
@@ -355,7 +355,7 @@ extends ../default/master/layoutblocks
 
 block content
     .content-section.bounded-xlarge
-        .wrapper.width-max-800
+        .wrapper.width-max-600
             .spacer-4
             .card.color0.dropshadow.equally-spaced-1
                 h2.medium-text.semibold.reset-margin= $book->title
@@ -394,9 +394,9 @@ Look at the stored password: it is a hash, not `bookshelf-2026`.
 ```bash
 docker compose exec mysql mysql -uroot -proot bookshelf -e "SELECT id, username, LEFT(passcode, 7) AS hash_start, permissions FROM users"
 ```
-Expected: one row `1 | reader1 | $2y$10$ | 0`.
+Expected: one row `1 | reader1 | $2y$12$ | 0` (`$2y$` is the bcrypt algorithm, `12` its cost).
 
-![Signed in](https://raw.githubusercontent.com/caligrafy/caligrafy-quill-course/main/docs/images/lesson-08-signed-in.png)
+![Signed in](https://raw.githubusercontent.com/caligrafy/caligrafy-quill-course/main/docs/images/lesson-08-signed-in.jpg)
 
 ### Step 6 - Check the protection from the terminal
 

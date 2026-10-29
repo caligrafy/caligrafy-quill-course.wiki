@@ -119,7 +119,8 @@ catch (Exception $e) {
 ```
 
 Save the file. There is nothing to restart: the `dev-box` container reads your project folder directly, so every
-saved change is live on the next page load.
+saved change is live. One detail: PHP keeps compiled files in a cache and checks for changes **every 2 seconds**, so a
+page loaded right after saving can still run the old code. If you see the old version, wait 2 seconds and reload.
 
 What the new lines do:
 - `/about` prints a sentence with `echo`.
@@ -137,7 +138,6 @@ Open each URL in your browser:
 |---|---|---|
 | http://localhost:8080/about | `Bookshelf: a small catalog of the books we love.` | route `/about` |
 | http://localhost:8080/hello/Ada | `Hello Ada!` | `{name}` = `Ada` |
-| http://localhost:8080/hello/Grace%20Hopper | `Hello Grace Hopper!` | `%20` is a space in a URL |
 | http://localhost:8080/hello/%3Cb%3Ehi | `Hello <b>hi!` (as text, not bold) | `sanitize()` escaped the `<b>` tag |
 | http://localhost:8080/does/not/exist | the Caligrafy welcome page | rule 3: no match, the first route answers |
 
@@ -167,10 +167,11 @@ and check that `/about` works again.
 >
 > | What you see | Cause | Fix |
 > |---|---|---|
-> | A blank page, or `[ERROR 500] Internal Server Error` | A PHP syntax error in `web.php` (a missing `;`, `)` or `}`) | Undo your last change, or paste the complete file of step 2 again. To see the PHP error, run `docker compose exec dev-box php -l application/config/routing/web.php` |
+> | `[ERROR 500] syntax error, unexpected token "}", expecting "," or ";"` (status 500) | A PHP syntax error in `web.php` (here a missing `;`) | Undo your last change, or paste the complete file of step 2 again. `docker compose exec dev-box php -l application/config/routing/web.php` names the line: `Parse error: ... on line 23` |
+> | Your change does not show | PHP's file cache (2 seconds) | Wait 2 seconds and reload |
 > | The welcome page instead of your page | Your route did not match: a typo in the path, a different number of segments, or the route is after `Route::run()` | Compare your file with step 2 |
 > | `curl: (7) Failed to connect to localhost port 8080` | The containers are stopped | Start Docker Desktop, then `docker compose up -d dev-box` |
-> | `Hello Grace%20Hopper!` | You typed the URL in the terminal with quotes around a space | Use `%20` for spaces in URLs |
+> | `403 Forbidden` (an Apache page) for `/hello/Grace%20Hopper` | Caligrafy's `.htaccess` passes the path to `index.php` in a query string, and Apache refuses a rewritten query string that contains a space | Do not put spaces in route parameters: use `-` (`/hello/Grace-Hopper`) |
 
 ---
 

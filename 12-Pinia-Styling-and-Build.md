@@ -164,7 +164,8 @@ export const useBookStore = defineStore('books', {
 ```vue
 <!-- The list of books: route '/' -->
 <template>
-  <div>
+  <div class="wrapper width-max-600">
+    <div class="spacer-2"></div>
     <h2 class="medium-text semibold horizontal-center">Bookshelf</h2>
     <p class="horizontal-center">{{ store.loading ? 'Loading...' : store.count + ' books' }}</p>
     <p class="error horizontal-center" v-if="store.message">{{ store.message }}</p>
@@ -203,7 +204,8 @@ export default {
 ```vue
 <!-- One book: route '/books/:id'; the router gives the id as a prop -->
 <template>
-  <div>
+  <div class="wrapper width-max-600">
+    <div class="spacer-2"></div>
     <p class="error horizontal-center" v-if="store.message">{{ store.message }}</p>
     <div class="card color0 dropshadow equally-spaced-1" v-if="store.current">
       <h2 class="medium-text semibold reset-margin">{{ store.current.title }}</h2>
@@ -231,6 +233,12 @@ export default {
   mounted() {
     this.store.fetchBook(this.id)
   },
+  watch: {
+    // the router reuses this page when only the id changes (#/books/3 -> #/books/4): load the new book
+    id() {
+      this.store.fetchBook(this.id)
+    }
+  },
   methods: {
     async remove() {
       if (!confirm('Delete "' + this.store.current.title + '"?')) {
@@ -245,7 +253,8 @@ export default {
 </script>
 ```
 
-`this.$router.push({ name: 'home' })` goes to the list after the delete, like a `redirect()` in PHP.
+`this.$router.push({ name: 'home' })` goes to the list after the delete, like a `redirect()` in PHP. The `watch`
+on `id` is the one of lesson 11, now calling the store.
 
 ### Step 4 - The form page
 
@@ -255,6 +264,7 @@ export default {
 <!-- The form to add a book: route '/books/new' -->
 <template>
   <div class="wrapper width-max-600">
+    <div class="spacer-2"></div>
     <div class="card color0 dropshadow equally-spaced-1">
       <h2 class="medium-text semibold reset-margin">Add a book</h2>
       <div class="spacer-1"></div>
@@ -389,12 +399,18 @@ Stop `npm run dev` (<kbd>Ctrl</kbd>+<kbd>C</kbd>), then:
 ```bash
 npm run build
 ```
-Expected: Vite lists the files it wrote, and ends with `✓ built in ...`:
+Expected (the file names contain a hash that changes with the content):
 ```
-dist/index.html                   0.6x kB │ gzip: ...
-dist/assets/index-XXXXXXXX.css   ...
-dist/assets/index-XXXXXXXX.js    ...
-✓ built in ...ms
+vite v8.3.5 building client environment for production...
+transforming...
+✓ 87 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.77 kB │ gzip:  0.42 kB
+dist/assets/index-DznWjDjk.css   31.57 kB │ gzip:  5.96 kB
+dist/assets/index-uAA5fnL7.js   155.80 kB │ gzip: 58.42 kB
+
+✓ built in 891ms
 ```
 Open http://localhost:8080/public/bookshelf-spa/dist/index.html: the same app, served by Caligrafy (port 8080), with
 no Vite running. Sign-in, add and delete work the same way.

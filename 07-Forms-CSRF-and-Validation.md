@@ -324,7 +324,7 @@ extends ../default/master/layoutblocks
 
 block content
     .content-section.bounded-xlarge
-        .wrapper.width-max-800
+        .wrapper.width-max-600
             .spacer-4
             h2.medium-text.semibold.horizontal-center Bookshelf
             p.horizontal-center A small catalog of the books we love
@@ -346,7 +346,7 @@ extends ../default/master/layoutblocks
 
 block content
     .content-section.bounded-xlarge
-        .wrapper.width-max-800
+        .wrapper.width-max-600
             .spacer-4
             .card.color0.dropshadow.equally-spaced-1
                 h2.medium-text.semibold.reset-margin= $book->title
@@ -436,13 +436,17 @@ catch (Exception $e) {
 2. Click **Save** without filling anything. The form comes back with *Some fields need your attention.* and a red
    message under title, author and year:
    `The Title field is required`, `The Author Id field is required`, `The Published Year field is required`.
-3. Type the title `The Dispossessed`, choose *Ursula K. Le Guin*, type the year `soon`, and save: the title and the
-   author are kept, and the year says `The Published Year field must be a number without a decimal`.
-4. Type `1974` and save. You land on the page of the new book (`/books/6`).
+3. Type the title `The Dispossessed`, choose *Ursula K. Le Guin*, type the year `3000`, and save: the title and the
+   author are kept, and the year says
+   `The Published Year field needs to be a numeric value, equal to, or lower than 2100`.
+   (The year field is `type="number"`, so the browser does not let you type letters in it. Lesson 09 sends letters
+   through the API, and the server refuses them too.)
+4. Type `1974` and save. You land on the page of the new book, `/books/7` (the id 6 was used up by the refused insert
+   of lesson 04, step 6).
 5. Click **Edit**, change the year to `1975`, **Save**: the book page shows 1975.
 6. Click **Delete**: you are back on the list, without the book.
 
-![The form with errors](https://raw.githubusercontent.com/caligrafy/caligrafy-quill-course/main/docs/images/lesson-07-form-errors.png)
+![The form with errors](https://raw.githubusercontent.com/caligrafy/caligrafy-quill-course/main/docs/images/lesson-07-form-errors.jpg)
 
 ### Step 7 - Check the protections from the terminal
 
@@ -467,7 +471,8 @@ click the `books` request: *Status 422*.
 > | `[ERROR 3000] Security Error - Cross Site Forgery` when you submit your own form | `=csrf()` is missing in the form, or your session expired (you restarted the containers while the form was open) | Add `=csrf()` right under `form(...)`; reload the form page and submit again |
 > | Saving goes to the list page / the welcome page instead of the book | The form's `action` or the `_method` does not match a route (for example `Route::put` missing) | Compare the routes with step 5 |
 > | `/books/new` shows "There is no book with this number." | `/books/new` is declared after `/books/{id}` | Move it before |
-> | Editing a book creates a new one | The edit form lacks `=methodField('PUT')`, so it was sent as `POST /books/6`... which matches no route | Keep `if $method == 'PUT'` / `=methodField('PUT')` |
+> | Saving the edit form shows the list of books and nothing changed | The edit form lacks `=methodField('PUT')`, so it was sent as `POST /books/7`, which matches no route: the first route answered (rule 3 of lesson 02) | Keep `if $method == 'PUT'` / `=methodField('PUT')` |
+> | Your change does not show | PHP's file cache (2 seconds, lesson 02) | Wait 2 seconds and reload |
 > | `SQLSTATE[23000]: Integrity constraint violation: 1452` (500) | A book was saved with an author id that does not exist | Keep the author check of `checkBook()` |
 > | `SQLSTATE[HY000]: General error: 1366 Incorrect integer value` | An empty or non-numeric year reached the database | Keep `required|integer` in `RULES` and `(int)` in `columns()` |
 > | The page after saving is blank | Code ran after `redirect()` and failed, or `exit;` is missing | Keep `redirect(...); exit;` |

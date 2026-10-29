@@ -52,7 +52,7 @@ starts with `extends ../default/master/layoutblocks` (the path is relative to th
 |---|---|
 | `content-section` | a full-width section of the page |
 | `bounded-xlarge`, `bounded-large` | a section with side margins |
-| `wrapper width-max-600`, `width-max-800` | a centered column at most 600 / 800 px wide |
+| `wrapper width-max-600`, `wrapper width-max-800` | a centered column at most 600 / 800 px wide (cards are at most 600px wide: use a 600 column for cards) |
 | `card color0 dropshadow equally-spaced-1` | a white card with a soft shadow and even padding (cards are at most 600px wide; use `card-unbounded` for wider ones) |
 | `medium-text`, `large-text`, `default-text`, `small-text` | text sizes |
 | `semibold` | semi-bold text |
@@ -81,7 +81,7 @@ extends ../default/master/layoutblocks
 
 block content
     .content-section.bounded-xlarge
-        .wrapper.width-max-800
+        .wrapper.width-max-600
             .spacer-4
             h2.medium-text.semibold.horizontal-center Bookshelf
             p.horizontal-center A small catalog of the books we love
@@ -106,7 +106,7 @@ extends ../default/master/layoutblocks
 
 block content
     .content-section.bounded-xlarge
-        .wrapper.width-max-800
+        .wrapper.width-max-600
             .spacer-4
             .card.color0.dropshadow.equally-spaced-1
                 h2.medium-text.semibold.reset-margin= $book->title
@@ -132,7 +132,7 @@ extends ../default/master/layoutblocks
 
 block content
     .content-section.bounded-xlarge
-        .wrapper.width-max-800
+        .wrapper.width-max-600
             .spacer-4
             .card.color0.dropshadow.equally-spaced-1
                 h2.medium-text.semibold.reset-margin= $author->name
@@ -294,8 +294,6 @@ catch (Exception $e) {
 | click **Octavia E. Butler** | her bio and the list Kindred, Parable of the Sower |
 | http://localhost:8080/books/42 | the card "Not found - There is no book with this number." |
 
-![The list of books](https://raw.githubusercontent.com/caligrafy/caligrafy-quill-course/main/docs/images/lesson-06-books.png)
-
 Check the status codes:
 ```bash
 curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8080/books/3
@@ -319,11 +317,12 @@ docker compose exec mysql mysql -uroot -proot bookshelf -e "UPDATE books SET tit
 >
 > | What you see | Cause | Fix |
 > |---|---|---|
-> | An error page mentioning `Phug` and `...is not a valid file` or `does not exist` | The view path in `view()` does not match the file (`Bookshelf/books` = `application/views/Bookshelf/books.pug`, case-sensitive) | Check the folder and file names |
-> | An error mentioning `Inconsistent indentation` or `unexpected` | Mixed tabs and spaces, or a line indented by a different number of spaces | Re-indent the file with spaces only, 4 per level |
+> | `Failed to compile: Source file /var/www/html/application/views/Bookshelf/authors.pug not found` (500) | The view path in `view()` does not match the file (`Bookshelf/author` = `application/views/Bookshelf/author.pug`, case-sensitive) | Check the folder and file names |
+> | `Failed to lex: Inconsistent indentation. Expecting either 12 or 16 spaces/tabs.` with the line number (500) | A line indented by a different number of spaces, or a tab mixed with spaces | Re-indent the file with spaces only, 4 per level |
 > | The page has no header and no styles | The first line `extends ../default/master/layoutblocks` is missing or wrong, or the content is not inside `block content` | Compare with step 1 |
 > | All the text of a card is inside the link but the page shows `{$home}` literally | Single quotes around the attribute: `href='{$home}books'` | Use double quotes: `href="{$home}books"` |
-> | `Undefined variable $books` / `$author` | The controller did not pass it in the `view()` array | Compare the keys of the array with the variables of the view |
+> | A dark error page with `Undefined variable $books on line 13` | The controller did not pass it in the `view()` array (a typo in the key) | Compare the keys of the array with the variables of the view |
+> | Your change does not show | PHP's file cache (2 seconds, lesson 02) | Wait 2 seconds and reload |
 > | `[ERROR 1004] Access Denied` (401) | You called the page with `curl -H "Accept: application/json"` without the API key | Normal: see lesson 09 |
 
 ---
@@ -335,7 +334,7 @@ Create Pug views for Bookshelf in application/views/Bookshelf/: books.pug (the l
 {$home}books/{id}), book.pug ($book and $author, with a link to the author page {$home}authors/{id}),
 author.pug ($author and their $books) and notfound.pug ($message). They extend
 ../default/master/layoutblocks and fill block content, use the Caligrafy black and white classes
-(content-section bounded-xlarge, wrapper width-max-800, card color0 dropshadow equally-spaced-1, medium-text
+(content-section bounded-xlarge, wrapper width-max-600, card color0 dropshadow equally-spaced-1, medium-text
 semibold, textcolor5, btn btn-secondary, spacer-N), no Bootstrap colors, links built from $home.
 Then make Bookshelf\BookController and Bookshelf\AuthorController return these views instead of api(),
 with HTTP 404 and notfound.pug when nothing is found, and make the '/' route use Bookshelf\BookController.

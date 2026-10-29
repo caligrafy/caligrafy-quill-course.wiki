@@ -60,16 +60,8 @@ From the `bookshelf` folder:
 ```bash
 docker compose exec dev-box php caligrafer.php doctor
 ```
-Expected: lines like
-```
-OK   Project / PHP: 8.5.x
-OK   Project / Extensions: curl, json, mbstring, openssl, pdo
-...
-OK   Database / Connection: ...
-SKIP OpenAI / ...: not configured
-...
-```
-and a summary with **0 FAIL**. `SKIP` lines are services you did not configure: normal. (Run it with
+Expected: the same report as in lesson 01, step 8, ending with `9 OK, 0 WARN, 0 FAIL, 6 SKIP`. The line
+`OK    Templates: application/ is up to date with the framework templates` comes from the `upgrade` check of step 4. `SKIP` lines are services you did not configure: normal. (Run it with
 `docker compose exec dev-box`: inside the container, `DB_HOST=mysql` resolves.) `--only database` limits it to one
 check, `--json` prints JSON for programs.
 
@@ -161,22 +153,31 @@ Run the tests:
 ```bash
 docker compose exec dev-box vendor/bin/phpunit -c qa/bookshelf/phpunit.xml
 ```
-Expected (the version and the time vary):
+Expected (the versions and the time vary):
 ```
-PHPUnit 12.x.x by Sebastian Bergmann and contributors.
+PHPUnit 12.5.40 by Sebastian Bergmann and contributors.
+
+Runtime:       PHP 8.5.12
+Configuration: /var/www/html/qa/bookshelf/phpunit.xml
 
 .....                                                               5 / 5 (100%)
+
+Time: 00:00.007, Memory: 16.00 MB
 
 OK (5 tests, 7 assertions)
 ```
 Each `.` is a test that passed. Now break `BookForm` on purpose: in `application/controllers/Bookshelf/BookForm.php`
 change `'title' => 'required|max_len,200'` into `'title' => 'max_len,200'`, run the tests again:
 ```
-F....
+.F...                                                               5 / 5 (100%)
 ...
+There was 1 failure:
+
 1) BookFormTest::testTheTitleIsRequired
 Failed asserting that an array has the key 'title'.
-...
+
+/var/www/html/qa/bookshelf/BookFormTest.php:25
+
 FAILURES!
 Tests: 5, Assertions: 7, Failures: 1.
 ```
@@ -246,9 +247,22 @@ Run both tests after every change, before you commit.
 ```bash
 docker compose exec dev-box php caligrafer.php upgrade
 ```
-On a project initialized from the current framework, every template is `identical` except the files you changed:
-here `web.php` (status `routes`, never replaced). Expected: a table of the template files with their status, and a
-last line saying that nothing was changed (dry run). Run it again after you update the framework (for example a new
+Expected:
+```
+ Caligrafy upgrade (dry run: nothing is changed, run 'php caligrafer.php upgrade --apply' to update)
+ Templates: framework/settings/application (33 files) compared with application/ - manifest .caligrafy-manifest.json found
+
+  routes      application/config/routing/web.php: your routes: never replaced
+  identical  32 file(s)
+
+ Client apps (report only, never modified; compare them with framework/plugins/<type> by hand):
+  public/catalog (app): 2 file(s) differ from framework/plugins/app: index.php, scripts/main.js
+
+ Nothing was changed.
+```
+Your project was initialized from the current framework, so every template is `identical`, except `web.php` (your
+routes, never replaced). The client app `public/catalog` is reported because you rewrote both its files: `upgrade`
+never touches client apps, it only tells you which ones differ from the framework's template. Run it again after you update the framework (for example a new
 Caligrafy Quill release copied over `framework/`): it then lists the `outdated` files, and
 `php caligrafer.php upgrade --apply` updates them, with a backup of every replaced file in `backups/`. Run `doctor`
 afterwards: its *Project* check warns while some templates are outdated.

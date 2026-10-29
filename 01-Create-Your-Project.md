@@ -84,9 +84,9 @@ This runs Composer from its official Docker image, on your project folder (`-v "
 `--ignore-platform-reqs` is needed because that image lacks some PHP extensions (`gd`, `bcmath`, `intl`) that the
 libraries ask for; the `dev-box` container that runs your site has all of them, and `doctor` checks it in step 8.
 
-Expected: a long list of `- Installing ...`, then `Generating autoload files` and the prompt. A line
-`Installation failed after 3 tries.` near the end comes from an optional extra (a Node.js Pug tool that Caligrafy does
-not use): ignore it. Check that `vendor/` exists:
+Expected: a long list of `- Installing ...`, then `Generating autoload files`. Near the end, the lines
+`Package added to be installed/updated with npm: ...` and `Installation failed after 3 tries.` come from an optional
+extra (a Node.js Pug tool that Caligrafy does not use): ignore them. Check that `vendor/` exists:
 ```bash
 ls vendor/autoload.php
 ```
@@ -119,9 +119,13 @@ Do not open the site yet: it has no `application/` folder until the next step.
 ```bash
 docker compose exec dev-box php caligrafer.php initialize off
 ```
-Expected:
+Expected (on macOS and Windows the first lines are a few `chmod` warnings about `.git` files: they are harmless, the
+folder is deleted right after):
 ```
+chmod: changing permissions of '.git/objects/pack/pack-....pack': Permission denied
+
 Preparing and signing the project for usage...
+
  Application initialized successfully
  APP_KEY=...
  API_KEY=...
@@ -133,8 +137,6 @@ anyway. `ls -a` now shows `application/` and `.env`, and **no** `.git` folder.
 
 Open http://localhost:8080 in your browser: the Caligrafy welcome page, black and white, with the title
 **Welcome to Caligrafy** and five cards (Docs and Cookbook, Caligrafy Channel...).
-
-![The welcome page](https://raw.githubusercontent.com/caligrafy/caligrafy-quill-course/main/docs/images/lesson-01-welcome.png)
 
 From the terminal:
 ```bash
@@ -192,9 +194,45 @@ development password).
 ```bash
 docker compose exec dev-box php caligrafer.php doctor
 ```
-`doctor` checks and changes nothing. Expected: `OK` lines for the project (PHP 8.5, extensions, `vendor/`, `.env`,
-the keys, `public/uploads`) and the database (`bookshelf` on `mysql`), `SKIP` lines for the services you have not
-configured (OpenAI, Groq, Stripe, Coinbase, Watson, mail), and a summary without `FAIL`.
+`doctor` checks and changes nothing. Expected (version numbers and the last 4 characters of the keys differ):
+```
+Caligrafy doctor (read-only)
+
+ Project
+  OK    PHP: 8.5.12
+  OK    Extensions: curl, json, mbstring, openssl, pdo
+  OK    vendor/: Composer dependencies installed
+  OK    .env: present
+  OK    APP_KEY: set …Sn8= (44 chars)
+  OK    API_KEY: set …vg== (112 chars)
+  OK    public/uploads: writable
+  OK    Templates: application/ is up to date with the framework templates
+
+ Database
+  OK    Database: connected to mysql://mysql:3306/bookshelf (server 8.4.13)
+
+ OpenAI
+  SKIP  OpenAI: OPEN_AI_KEY is not set
+
+ Groq
+  SKIP  Groq: GROQ_API_KEY is not set
+
+ Stripe
+  SKIP  Stripe: PAY_PRIVATE_KEY_TEST is not set (APP_ENV=local)
+
+ Coinbase Business
+  SKIP  Coinbase: COINBASE_API_KEY_NAME is not set
+
+ Watson
+  SKIP  Watson: WATSON_API_KEY is not set
+
+ Mail
+  SKIP  Mail: MAIL_HOST is not set
+
+ 9 OK, 0 WARN, 0 FAIL, 6 SKIP
+```
+`SKIP` means "not configured": these are services this course does not use. `doctor` shows only the end of each key
+(`…Sn8=`): it never prints secrets.
 
 ### Step 9 - Make the project your own git repository
 
@@ -231,7 +269,7 @@ with your data (you would re-run the SQL scripts of lessons 04 and 08).
 > | `doctor`: `FAIL Database` ... `Unknown database 'bookshelf'` | The database was not created | The `CREATE DATABASE` command of step 6 |
 > | `doctor`: `FAIL Database` ... `getaddrinfo for mysql failed` | You ran `php caligrafer.php doctor` on your computer, outside Docker | Use `docker compose exec dev-box php caligrafer.php doctor` |
 > | `docker compose exec` says `service "dev-box" is not running` | The containers are stopped | `docker compose up -d dev-box` |
-> | The build stops with `cannot allocate memory` or `Killed` | Docker has too little memory | Docker Desktop > Settings > Resources: give it at least 4 GB, close other builds, run step 3 again |
+> | The build stops with `cannot allocate memory` or `Killed` while it downloads packages (`apt-get`) | On a slow or unstable connection the package tool can run out of memory | Docker Desktop > Settings > Resources: give Docker at least 4 GB, do not run other builds at the same time, run step 3 again (it restarts from the failed step); if it keeps failing, try another network |
 > | Linux: you cannot edit `application/` files (permission denied) | Files created inside the container belong to root | `sudo chown -R "$USER": .` in the project folder |
 >
 > **Ports already taken.** Do not edit `docker-compose.yaml`. Create next to it a file

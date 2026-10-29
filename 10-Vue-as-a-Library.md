@@ -35,8 +35,13 @@ Caligrafy calls this a **client app**: a folder `public/<name>/` with an `index.
 prepares a JavaScript object **`env`** with what the app needs from the server: `env.home` (the base URL),
 `env.token` (the CSRF token), `env.appName`, every variable you pass to the view, and the global variable
 **`apiKey`**. A ready-made route `/apps/{appName}` already shows any client app (it is in `web.php` since
-lesson 02); we add our own route `/catalog` because we want to pass one more value: `signedIn` (is a user signed
-in?). Rule: the path of the route must **end with the folder name** of the app.
+lesson 02); we add our own route `/catalog`, served by a small controller, because we want to pass one more value:
+`signedIn` (is a user signed in?). Rule: the path of the route must **end with the folder name** of the app.
+
+**Why a controller and not a closure?** Caligrafy opens the database connection when a **controller** is created.
+`authorized()` reads the signed-in user from the database, so in a closure route it fails with
+`[ERROR 2003] Database Query Error` as soon as someone is signed in (for visitors it works, because there is no user
+to read). Any route that uses the database, `authorized()` or `user()` must be a controller route.
 
 **axios.** A JavaScript library to call APIs: `axios.get(url, config)`, `axios.post(url, data, config)`... It
 returns a *promise*: `.then(response => ...)` runs with the answer (`response.data` is the JSON),
@@ -64,8 +69,8 @@ Expected output:
  Type cd public/catalog to access it anytime
 ```
 It copied the template `framework/plugins/app` to `public/catalog/`: `index.php` and `scripts/main.js`. Open
-http://localhost:8080/apps/catalog: the template shows a JSON-like text (the template app loads the home page with
-axios and prints the answer). We replace both files.
+http://localhost:8080/apps/catalog: the template app shows one long line of JSON (it calls the home page `/` with
+axios and the API key, and prints the answer: the books). We replace both files.
 
 ### Step 2 - The HTML of the app
 
@@ -96,7 +101,7 @@ axios and prints the answer). We replace both files.
             </header>
 
             <div class="content-section bounded-xlarge">
-                <div class="wrapper width-max-800">
+                <div class="wrapper width-max-600">
                     <div class="spacer-4"></div>
                     <h2 class="medium-text semibold horizontal-center">Bookshelf catalog</h2>
                     <p class="horizontal-center">{{ books.length }} books, loaded from the API</p>
@@ -267,7 +272,33 @@ app.mount('#app');
   field appear by themselves.
 - Every URL starts with `env.home`, never with `http://localhost:8080/`.
 
-### Step 4 - The route
+### Step 4 - The controller and the route
+
+**File `application/controllers/Bookshelf/CatalogController.php`**:
+
+```php
+<?php
+
+namespace Bookshelf;
+
+use Caligrafy\Controller;
+
+class CatalogController extends Controller {
+
+    // GET /catalog : the Vue app of public/catalog, told whether someone is signed in
+    public function index()
+    {
+        return view('Client/app', array(
+            'appName' => 'catalog',          // the folder public/catalog
+            'app' => 'index',                // the file public/catalog/index.php
+            'signedIn' => authorized()       // arrives in the app as env.signedIn
+        ));
+    }
+}
+```
+
+`view('Client/app', ...)` is the framework view that includes the client app; `appName` names the folder,
+`app` the file (`index` = `index.php`), and every other key (`signedIn`) arrives in the app's `env`.
 
 **File `application/config/routing/web.php`** - replace its whole content with:
 
@@ -330,10 +361,8 @@ try {
     Route::put('/api/books/{id}', 'Bookshelf\\Api\\BookApiController@update');
     Route::delete('/api/books/{id}', 'Bookshelf\\Api\\BookApiController@remove');
 
-    // The Vue catalog (lesson 10): public/catalog, with signedIn passed to the app
-    Route::get('/catalog', function() {
-        return view('Client/app', array('appName' => 'catalog', 'app' => 'index', 'signedIn' => authorized()));
-    });
+    // The Vue catalog (lesson 10): public/catalog, shown by a controller that passes signedIn to the app
+    Route::get('/catalog', 'Bookshelf\\CatalogController');
 
     // Client apps (lesson 10): public/<appName> is shown at /apps/<appName>
     Route::get('/apps/{appName}', 'Caligrafy\\Controllers\\ClientController');
@@ -348,9 +377,6 @@ catch (Exception $e) {
 }
 ```
 
-`view('Client/app', ...)` is the framework view that includes the client app; `appName` names the folder,
-`app` the file (`index` = `index.php`), and `signedIn` arrives in the app as `env.signedIn`.
-
 ### Step 5 - Use the catalog
 
 1. Sign out if needed, and open http://localhost:8080/catalog. You see the Caligrafy header, **Bookshelf
@@ -362,10 +388,12 @@ catch (Exception $e) {
    appears in the list ("6 books").
 5. Click **Delete** on it and confirm: it disappears.
 
-![The Vue catalog](https://raw.githubusercontent.com/caligrafy/caligrafy-quill-course/main/docs/images/lesson-10-catalog.png)
+![The Vue catalog](https://raw.githubusercontent.com/caligrafy/caligrafy-quill-course/main/docs/images/lesson-10-catalog.jpg)
 
 Open the developer tools (<kbd>F12</kbd>), tab **Network**: each action is one `api/books` request; click it to
-see the status (200, 201, 422) and the JSON answer. Tab **Console** must show no red errors.
+see the status (200, 201, 422) and the JSON answer. In the tab **Console**, the browser logs each 4xx answer as a red
+line `Failed to load resource: the server responded with a status of 422`: that is the empty form of point 3, and it
+is expected. Any other red line is a bug in `main.js`.
 
 ### Step 6 - Look at what the server gave the app
 
@@ -379,6 +407,7 @@ In the developer tools, tab **Console**, type `env.home` and press Enter: `'http
 > | `This client app does not exist...` | The route's `appName` differs from the folder name, or the folder is not `public/catalog` | `'appName' => 'catalog'` and the folder `public/catalog` |
 > | The page shows `{{ book.title }}` literally | Vue did not start: an error in `main.js` (see the Console), or `loadVue({ scripts: ['main'] })` misses | Fix the error the Console names (often a missing `,` between methods) |
 > | "Access Denied" in red | The `Authorization` header is missing in `config` | Keep `'Authorization': 'Bearer ' + apiKey` |
+> | `[ERROR 2003] Database Query Error` on `/catalog` when signed in | The route is a closure that calls `authorized()` | Use the controller of step 4 |
 > | "Sign in first" in red when adding | You are not signed in, or you opened the catalog on another address (`127.0.0.1` instead of `localhost`: cookies are per address) | Sign in at http://localhost:8080/login and use `localhost` everywhere |
 > | Changes to `main.js` do not show | The browser cached the old file | Reload with <kbd>Shift</kbd> + reload, or tick *Disable cache* in the Network tab |
 > | `The project could not be created` from caligrafer | The name is reserved (`app`, `bot`, `css`, `js`, `ml`, `images`...) or the folder exists | Choose another name, or delete the folder first |
@@ -393,25 +422,27 @@ In the developer tools, tab **Console**, type `env.home` and press Enter: `'http
 Then:
 ```
 Make public/catalog a Vue 3 catalog of the Bookshelf API, in the Caligrafy black and white look (header
-color0 caligrafy-header, content-section bounded-xlarge, wrapper width-max-800, card color0 dropshadow
+color0 caligrafy-header, content-section bounded-xlarge, wrapper width-max-600, card color0 dropshadow
 equally-spaced-1, btn-primary/btn-secondary, p.error). It lists GET /api/books, shows a form (title,
 author select from GET /api/authors, published_year, summary) that POSTs to /api/books and shows the 422
 errors under each field, and a Delete button (DELETE /api/books/{id}) - form and Delete only when
 env.signedIn, otherwise a link to {env.home}login. All URLs from env.home; headers Authorization Bearer
-apiKey and Accept application/json. Add a route GET /catalog that returns
-view('Client/app', ['appName' => 'catalog', 'app' => 'index', 'signedIn' => authorized()]).
+apiKey and Accept application/json. Serve it at GET /catalog from a controller
+Bookshelf\CatalogController@index (not a closure: authorized() needs the database connection that a controller
+opens) that returns view('Client/app', ['appName' => 'catalog', 'app' => 'index', 'signedIn' => authorized()]).
 ```
 
 **What Claude should create:** with the command, Claude runs `php caligrafer.php app catalog` (or copies
 `framework/plugins/app`, which is the same) and wires a route. With the second prompt it writes `index.php`,
-`scripts/main.js` and the `/catalog` route, close to steps 2 to 4.
+`scripts/main.js`, the controller and the `/catalog` route, close to steps 2 to 4.
 
 **Check** before you accept:
 - [ ] Every axios call sends `Authorization: Bearer ` + `apiKey` **and** `Accept: application/json`.
 - [ ] URLs are built from `env.home`.
 - [ ] Vue 3 syntax (`Vue.createApp`), not Vue 2 (`new Vue`).
 - [ ] No Bootstrap colors (`btn-success`, `bg-dark`): Caligrafy classes.
-- [ ] The route path ends with the folder name `catalog`.
+- [ ] The route path ends with the folder name `catalog`, and it is a controller route (sign in, then open
+      `/catalog`: a closure route answers `[ERROR 2003]`).
 - [ ] Step 5 works, and the Console shows no errors.
 
 **If Claude's result differs:** if you have no PHP on your computer, Claude may not be able to run `php

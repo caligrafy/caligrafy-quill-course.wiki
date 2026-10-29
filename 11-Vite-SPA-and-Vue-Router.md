@@ -59,18 +59,21 @@ From the `bookshelf` folder:
 docker compose exec dev-box php caligrafer.php create bookshelf-spa
 ```
 It copies the template to `public/bookshelf-spa`, then tries `npm install` **inside the container**, where Node.js
-is not installed. The output ends with something like:
+is not installed. The output contains:
 ```
  Installing packages...
 
 sh: 1: npm: not found
+
+VueJS project successfully created and all packages have been installed.
 ```
-That is expected: install the packages with the Node.js of your computer:
+The last line is wrong in this case: nothing was installed (`npm: not found`). That is expected: install the packages
+with the Node.js of your computer:
 ```bash
 cd public/bookshelf-spa
 npm install
 ```
-Expected: after a minute, `added ... packages` and `found 0 vulnerabilities` (the numbers vary). The packages go
+Expected (the numbers vary): `added 273 packages, and audited 274 packages in 2s` ... `found 0 vulnerabilities`. The packages go
 in `public/bookshelf-spa/node_modules/`, which git ignores.
 
 (With PHP and Node.js installed on your computer, `php caligrafer.php create bookshelf-spa` does both steps.)
@@ -84,10 +87,14 @@ npm run dev
 ```
 Expected:
 ```
-  VITE v8.x.x  ready in ... ms
+  VITE v8.3.5  ready in 940 ms
 
   ➜  Local:   http://localhost:5173/
+  ➜  Network: use --host to expose
+  ➜  Vue DevTools: Open http://localhost:5173/__devtools__/ as a separate window
+  ➜  Vue DevTools: Press Option(⌥)+Shift(⇧)+D in App to toggle the Vue DevTools
 ```
+(The small dark button at the bottom of the page is the Vue DevTools of the template: it only exists in development.)
 Open http://localhost:5173/: the Caligrafy welcome cards, in the SPA version. Leave this terminal running and
 **open a second terminal** in `bookshelf/public/bookshelf-spa` for the next steps. (To stop the server later:
 <kbd>Ctrl</kbd>+<kbd>C</kbd> in its terminal.)
@@ -131,7 +138,7 @@ Check the proxy from the terminal (it prints the books, through port 5173):
 ```bash
 curl -s -H "Accept: application/json" -H "Authorization: Bearer $(grep '^VITE_API_KEY=' .env | cut -d= -f2-)" http://localhost:5173/api/books | head -c 80; echo
 ```
-Expected: `{"books":[{"id":"1","title":"A Wizard of Earthsea",...`
+Expected: `{"books":[{"table":"books","id":1,"title":"A Wizard of Earthsea","published_year`
 
 ### Step 4 - The list page
 
@@ -140,7 +147,8 @@ Expected: `{"books":[{"id":"1","title":"A Wizard of Earthsea",...`
 ```vue
 <!-- The list of books: route '/' -->
 <template>
-  <div>
+  <div class="wrapper width-max-600">
+    <div class="spacer-2"></div>
     <h2 class="medium-text semibold horizontal-center">Bookshelf</h2>
     <p class="horizontal-center">{{ books.length }} books</p>
     <p class="error horizontal-center" v-if="message">{{ message }}</p>
@@ -181,7 +189,8 @@ forwards.
 ```vue
 <!-- One book: route '/books/:id'; the router gives the id as a prop -->
 <template>
-  <div>
+  <div class="wrapper width-max-600">
+    <div class="spacer-2"></div>
     <p class="error horizontal-center" v-if="message">{{ message }}</p>
     <div class="card color0 dropshadow equally-spaced-1" v-if="book">
       <h2 class="medium-text semibold reset-margin">{{ book.title }}</h2>
@@ -206,20 +215,35 @@ export default {
     return { book: null, author: null, message: '' }
   },
   mounted() {
-    callApi.get('/api/books/' + this.id, apiConfig)
-      .then((response) => {
-        this.book = response.data.book
-        this.author = response.data.author
-      })
-      .catch((error) => {
-        this.message = error.response && error.response.status === 404 ? 'There is no book with this number.' : 'The book could not be loaded.'
-      })
+    this.load()
+  },
+  watch: {
+    // the router reuses this page when only the id changes (#/books/3 -> #/books/4): load the new book
+    id() {
+      this.load()
+    }
+  },
+  methods: {
+    load() {
+      this.book = null
+      this.message = ''
+      callApi.get('/api/books/' + this.id, apiConfig)
+        .then((response) => {
+          this.book = response.data.book
+          this.author = response.data.author
+        })
+        .catch((error) => {
+          this.message = error.response && error.response.status === 404 ? 'There is no book with this number.' : 'The book could not be loaded.'
+        })
+    }
   }
 }
 </script>
 ```
 
-`props: ['id']` receives the `:id` of the route, because the route says `props: true` (next step).
+`props: ['id']` receives the `:id` of the route, because the route says `props: true` (next step). The `watch` on
+`id` matters: when you go from `#/books/3` to `#/books/4`, Vue Router **reuses** the page that is already on screen
+and only changes its `id`, so `mounted()` does not run again. Without the watch, the page would keep showing book 3.
 
 ### Step 6 - The routes
 
@@ -249,10 +273,10 @@ The template's `HomePage.vue` is no longer used; you can leave it or delete it.
 Open http://localhost:5173/ (the address becomes `http://localhost:5173/#/`). You see the Caligrafy header,
 **Bookshelf**, "5 books" and the cards. Click **Kindred**: the address becomes `#/books/3`, the page shows the book,
 and the browser did **not** reload (watch the Network tab: only one `api/books/3` request). Click **All books**,
-then the browser's **Back** button: the router follows. Open http://localhost:5173/#/books/42: *There is no book
-with this number.*
+then the browser's **Back** button: the router follows. Now type http://localhost:5173/#/books/42 in the address bar: *There is no book with this
+number.* (this is the `watch` at work: the page was already open on book 3).
 
-![The SPA](https://raw.githubusercontent.com/caligrafy/caligrafy-quill-course/main/docs/images/lesson-11-spa.png)
+![The SPA](https://raw.githubusercontent.com/caligrafy/caligrafy-quill-course/main/docs/images/lesson-11-spa.jpg)
 
 Edit `BooksPage.vue`, change `{{ books.length }} books` into `{{ books.length }} books on the shelf`, save: the
 browser updates within a second, without reloading. Undo the change.
@@ -267,6 +291,7 @@ browser updates within a second, without reloading. Undo the change.
 > | `[vite] http proxy error: /api/books ... ECONNREFUSED` in the terminal of `npm run dev` | Caligrafy is not reachable on port 8080 | Start the containers; if you changed the port in lesson 01, use it in `vite.config.js` |
 > | `Access Denied` (401) in the Network tab | `.env` of the SPA has no `VITE_API_KEY` | Copy the `API_KEY` value of the project `.env` into `public/bookshelf-spa/.env` as `VITE_API_KEY=...`, then restart `npm run dev` |
 > | `Port 5173 is in use, trying another one...` | Another Vite server runs | Use the URL Vite prints (`5174`...) or stop the other one |
+> | Going from one book to another in the address bar keeps showing the first book | The `watch` on `id` is missing in `BookPage.vue` | Add it as in step 5 |
 > | `Failed to resolve import "../components/pages/BookPage.vue"` | The file name or folder differs (case-sensitive) | Compare with steps 4 to 6 |
 
 ---

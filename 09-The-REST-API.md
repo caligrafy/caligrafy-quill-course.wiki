@@ -255,7 +255,7 @@ Check it has a value (it prints the number of characters, not the key):
 ```bash
 echo ${#API_KEY}
 ```
-Expected: a number around 64. If it prints `0`, the line `API_KEY=` is missing from `.env` (lesson 01). The
+Expected: `112`. If it prints `0`, the line `API_KEY=` is missing from `.env` (lesson 01). The
 variable lives only in this terminal window: run the command again in a new window.
 
 ### Step 4 - Read with the API
@@ -270,7 +270,7 @@ With the key:
 ```bash
 curl -s -H "Accept: application/json" -H "Authorization: Bearer $API_KEY" http://localhost:8080/api/books
 ```
-Expected: `{"books":[{"id":"1","title":"A Wizard of Earthsea",...}, ...]}` with the 5 books.
+Expected: `{"books":[{"table":"books","id":1,"title":"A Wizard of Earthsea",...}, ...]}` with the 5 books.
 
 ```bash
 curl -s -o /dev/null -w '%{http_code}\n' -H "Accept: application/json" -H "Authorization: Bearer $API_KEY" http://localhost:8080/api/books/999
@@ -320,15 +320,15 @@ curl -s -X POST -b cookies.txt -H "Accept: application/json" -H "Authorization: 
      -H "Content-Type: application/json" -d '{"title":"The Dispossessed","author_id":1,"published_year":1974,"summary":"Two worlds, one wall."}' \
      -w '\n%{http_code}\n' http://localhost:8080/api/books
 ```
-Expected: `{"book":{"id":"6","title":"The Dispossessed",...}}` then `201`. (The id is the next free number: 6 if
-you deleted the test book of lesson 07... or 7, 8 if you created more.) Use the id you got in the next commands;
-here it is 6:
+Expected: `{"book":{"table":"books","id":8,"title":"The Dispossessed",...}}` then `201`. The id is the next number
+MySQL has not used yet: 8 if you followed every step so far (6 was used up in lesson 04, 7 by the book of lesson 07).
+Use the id **you** got in the next commands; here it is 8:
 ```bash
 curl -s -X PUT -b cookies.txt -H "Accept: application/json" -H "Authorization: Bearer $API_KEY" \
      -H "Content-Type: application/json" -d '{"title":"The Dispossessed","author_id":1,"published_year":1974,"summary":"An ambiguous utopia."}' \
-     -w '\n%{http_code}\n' http://localhost:8080/api/books/6
+     -w '\n%{http_code}\n' http://localhost:8080/api/books/8
 curl -s -X DELETE -b cookies.txt -H "Accept: application/json" -H "Authorization: Bearer $API_KEY" \
-     -w '\n%{http_code}\n' http://localhost:8080/api/books/6
+     -w '\n%{http_code}\n' http://localhost:8080/api/books/8
 ```
 Expected: the updated book and `200`, then `{"deleted":true}` and `200`. Finally delete the cookie file:
 ```bash
@@ -344,7 +344,7 @@ rm cookies.txt
 > | `401` `Sign in first` after the login | The login failed (`200` instead of `302`: wrong password, or the token was empty), or you forgot `-b cookies.txt` | Run the two login commands again; check `echo ${#TOKEN}` is not 0 |
 > | An HTML page instead of JSON | The route did not match, or the `Accept` header is missing | Check the path and the headers |
 > | `{"errors":{"author_id":"Choose an author from the list."}}` | The `author_id` does not exist | Use 1, 2 or 3 |
-> | `"published_year":"1974"` comes back as text | Values read from MySQL are strings in JSON | Normal; convert in the client if you need numbers |
+> | `{"error":{"code":404,"message":"Book not found"}}` on PUT or DELETE | The id does not exist (already deleted, or another number) | Use the id that the POST returned |
 
 ---
 

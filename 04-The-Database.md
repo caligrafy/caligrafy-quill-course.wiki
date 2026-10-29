@@ -133,7 +133,8 @@ No other output means success.
 ```bash
 docker compose exec mysql mysql -uroot -proot bookshelf -e "SELECT id, title, published_year, author_id FROM books"
 ```
-Expected (after the warning line):
+Expected (after the warning line; when the output does not go to a terminal, MySQL prints the same rows separated by
+tabs, without the borders):
 ```
 +----+---------------------------+----------------+-----------+
 | id | title                     | published_year | author_id |
@@ -169,18 +170,25 @@ Nothing was deleted. And a book with an author that does not exist is refused to
 ```bash
 docker compose exec mysql mysql -uroot -proot bookshelf -e "INSERT INTO books (title, published_year, author_id) VALUES ('Ghost', 2000, 99)"
 ```
-Expected: `ERROR 1452 (23000) ... a foreign key constraint fails`.
+Expected: `ERROR 1452 (23000) at line 1: Cannot add or update a child row: a foreign key constraint fails (...)`.
+Nothing was added, but MySQL still **used up** the next id (6): the next book you create will get the id 7. MySQL
+never reuses an id, which is what you want (an old link `/books/6` can never show another book).
 
 ### Step 7 - Check that Caligrafy reaches the database
 
 ```bash
 docker compose exec dev-box php caligrafer.php doctor --only database
 ```
-Expected (the version number may differ):
+Expected (the server version may differ):
 ```
-OK   Database: connected to bookshelf on mysql:3306 (MySQL 8.4.x)
+Caligrafy doctor (read-only)
+
+ Database
+  OK    Database: connected to mysql://mysql:3306/bookshelf (server 8.4.13)
+
+ 1 OK, 0 WARN, 0 FAIL, 0 SKIP
 ```
-and finally a summary line with no `FAIL`. (`doctor` checks; it never changes anything.)
+(`doctor` checks; it never changes anything.)
 
 Finally check that the scripts are not downloadable:
 ```bash
@@ -238,8 +246,9 @@ fine), then run each script with `docker compose exec -T mysql ...` (or `docker-
 
 **If Claude's result differs:** if Claude asks whether to run a script that contains `DROP TABLE`, say no and ask
 it to remove the `DROP` lines. If the `db` skill does not find the `mysql` container, check `docker compose ps`.
-If Claude suggests `php caligrafer.php doctor --only db`, use `--only database` (`db` is not a check name and
-`doctor` answers `Unknown check(s): db`).
+If Claude suggests `php caligrafer.php doctor --only db` (the plugin's `db` skill mentions it), use
+`--only database`: `db` is not a check name and `doctor` answers
+`Unknown check(s): db. Available: project, database, openai, groq, stripe, coinbase, watson, mail`.
 
 ---
 

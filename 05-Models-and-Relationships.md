@@ -46,8 +46,9 @@ For a foreign key `author_id` on `books`, `hasOne` reads it from the book side a
 (Caligrafy also has `belongsTo()`, but it does **not** mean "the inverse of hasMany": it is another name for
 `hasMany`. Use `hasOne` on the side that holds the foreign key.)
 
-**JSON of a model.** `api()` turns model objects into JSON with all their public properties. Values read from
-MySQL arrive as **strings** (`"id":"1"`), and the property `table` (the table name of the model) is included.
+**JSON of a model.** `api()` turns model objects into JSON with all their public properties, in the order of the
+class, starting with the property `table` (the table name, which every model has). Numbers stay numbers
+(`"id":3`), dates are text (`"created_at":"2026-10-29 20:32:40"`).
 
 ---
 
@@ -230,17 +231,17 @@ catch (Exception $e) {
 ```bash
 curl http://localhost:8080/books/3
 ```
-Expected (one line; shown here on several lines):
+Expected (one line; shown here on two lines):
 ```json
-{"book":{"id":"3","title":"Kindred","published_year":"1979","summary":"A young woman is pulled back in time to a plantation in Maryland.","author_id":"2","created_at":"...","modified_at":"...","table":"books"},
- "author":{"id":"2","name":"Octavia E. Butler","bio":"American science fiction author, the first to receive a MacArthur fellowship.","created_at":"...","modified_at":"...","table":"authors"}}
+{"book":{"table":"books","id":3,"title":"Kindred","published_year":1979,"summary":"A young woman is pulled back in time to a plantation in Maryland.","author_id":2,"created_at":"2026-10-29 20:32:40","modified_at":"2026-10-29 20:32:40"},
+ "author":{"table":"authors","id":2,"name":"Octavia E. Butler","bio":"American science fiction author, the first to receive a MacArthur fellowship.","created_at":"2026-10-29 20:32:40","modified_at":"2026-10-29 20:32:40"}}
 ```
 (`created_at` and `modified_at` are the date and time when you ran the seed.)
 
 ```bash
 curl http://localhost:8080/authors/1
 ```
-Expected: `{"author":{"id":"1","name":"Ursula K. Le Guin",...},"books":[{"id":"1","title":"A Wizard of Earthsea",...},{"id":"2","title":"The Left Hand of Darkness",...}]}`
+Expected: `{"author":{"table":"authors","id":1,"name":"Ursula K. Le Guin",...},"books":[{"table":"books","id":1,"title":"A Wizard of Earthsea",...},{"table":"books","id":2,"title":"The Left Hand of Darkness",...}]}`
 
 ```bash
 curl http://localhost:8080/books
@@ -274,7 +275,7 @@ docker compose exec mysql mysql -uroot -proot bookshelf -e "UPDATE books SET tit
 > | `"books":[]` for an author with books | The foreign key is not called `author_id`, or the class is not called `Author` | `hasMany()` looks for `<lower case class name>_id` = `author_id` |
 > | A JSON property is `null` although the column has a value | The property name differs from the column name (`$year` instead of `$published_year`) | One public property per column, same names |
 > | `Class "Bookshelf\Book" not found` | You wrote `new Book()` in a namespaced controller | Use `$this->associate('Book', 'books')` (a string), or add `use Book;` under `use Caligrafy\Controller;` |
-> | `Cannot declare class Book` | A second file declares `class Book` somewhere in `application/` (a copy, a backup) | Keep one class per name in `application/` |
+> | `[ERROR 500] Cannot redeclare class Book (previously declared in ...)` | A second file declares `class Book` somewhere in `application/` (a copy, a backup) | Keep one class per name in `application/` |
 
 ---
 
